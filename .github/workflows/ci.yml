@@ -4,7 +4,7 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
@@ -42,3 +42,13 @@ jobs:
           curl --fail --silent --retry 30 --retry-all-errors --retry-delay 1 http://127.0.0.1:3000/ -o /dev/null
           cd frontend
           REFERENCE_FIXTURE=1 npm test
+      - name: Build and start the production API image
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker build --tag smart-civilian-api:ci backend
+          docker run --detach --name smart-civilian-api-ci --publish 127.0.0.1:8088:8000 \
+            --env FRONTEND_ORIGINS=https://workspace.example smart-civilian-api:ci
+          trap 'docker rm -f smart-civilian-api-ci >/dev/null' EXIT
+          curl --fail --silent --retry 30 --retry-all-errors --retry-delay 1 http://127.0.0.1:8088/health \
+            | python -c 'import json, sys; assert json.load(sys.stdin)["rag_enabled"] is False'
