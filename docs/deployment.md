@@ -1,6 +1,6 @@
 # ₹0 hosted deployment
 
-The supported public release uses **two projects in a personal Vercel Hobby workspace**: the Next.js frontend and a small FastAPI function serving the calculator. Use their included HTTPS subdomains. The API package forces chat off and includes no corpus, vector database, inference SDK, model, or remote storage integration. The complete local app still uses the existing Ollama and Chroma stack.
+The supported public release uses **two projects in a personal Vercel Hobby workspace**: the Next.js frontend and a small FastAPI function serving the calculator and optional general AI chat. Use their included HTTPS subdomains. The API package disables retrieval and includes no corpus, vector database, inference SDK, model weights, or remote storage integration. The complete local app still uses the existing Ollama and Chroma stack.
 
 ## Provider decisions (11 December 2026)
 
@@ -33,13 +33,18 @@ Railway and the earlier hosted Ollama topology are outside the ₹0 release. Pri
    ```
 
 4. In the frontend project's production environment configure `NEXT_PUBLIC_DEPLOYMENT_TARGET=hosted` and `NEXT_PUBLIC_API_BASE_URL` to the API's actual HTTPS subdomain. Link the frontend project from `frontend/`, then use `npx --yes vercel deploy --prod`. A Git import can use `frontend/` as its root. Hosted builds reject a missing or local API origin.
-5. Run the public checks from outside the app. In a real mobile and desktop browser, confirm the disabled chat state and calculate the worked case. Repeat after a fresh deployment or a cold function instance. In the calculator release the result is computed entirely from the request, so restart recovery needs no disk, data seed, paid storage, or keepalive.
+5. Run the public checks from outside the app. In a real mobile and desktop browser, confirm the expected chat mode and calculate the worked case. Repeat after a fresh deployment or a cold function instance. In the calculator release the result is computed entirely from the request, so restart recovery needs no disk, data seed, paid storage, or keepalive.
 
    ```sh
+   # Calculator-only deployments, without a hosted inference secret
    python3 scripts/smoke.py https://frontend.vercel.app https://api.vercel.app --calculator-only
    ```
 
 An accountless Vercel deployment was attempted for the API, but the CLI required login for that attempt. A temporary project, even if available, expires and does not replace a durable Hobby release. [Vercel temporary deployment rules](https://vercel.com/docs/deployments/deploy-without-logging-in)
+
+## Optional hosted general AI chat
+
+Set the sensitive server-side Production variable `GEMINI_API_KEY` on the API project only. The deployment also accepts the exact legacy name `Gemini`. Use a Google AI Studio Free Tier project with no linked billing account, then redeploy the API. The endpoint uses Gemini 2.5 Flash-Lite and no paid tools. The calculator is independent of inference. Hosted questions are sent to Gemini, with no document retrieval and no verified references. The chat API retains both JSON and SSE response formats. The hosted SSE endpoint sends the complete answer as one token event after generation and reference checks. Google applies the project's free quota, which may affect availability.
 
 ## Public corpus and inference gate
 

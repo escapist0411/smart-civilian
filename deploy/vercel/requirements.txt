@@ -1,4 +1,4 @@
-# Calculator-only runtime. Package versions match the backend lock.
+# Public API runtime. Package versions match the backend lock.
 annotated-doc==0.0.4
 annotated-types==0.7.0
 anyio==4.14.0

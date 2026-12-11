@@ -255,6 +255,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           ...m,
           status: "complete",
           sources: completion.sources,
+          answerMode: completion.answer_mode,
         }));
       } catch (error) {
         if (running.current !== request) return;

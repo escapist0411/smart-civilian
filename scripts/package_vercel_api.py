@@ -1,4 +1,4 @@
-"""Stage an allowlisted calculator release outside the repository."""
+"""Stage an allowlisted public API release outside the repository."""
 
 import argparse
 from pathlib import Path
@@ -10,11 +10,12 @@ BACKEND_FILES = (
     "calculator_schemas.py",
     "config.py",
     "errors.py",
+    "gemini_chat.py",
     "ollama_runtime.py",
     "production.py",
     "slab_calculator.py",
 )
-TEMPLATE_FILES = ("app.py", ".python-version", "requirements.txt")
+TEMPLATE_FILES = ("app.py", ".python-version", "requirements.txt", "vercel.json")
 
 
 def package(destination: Path) -> None:

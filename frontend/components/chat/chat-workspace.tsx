@@ -52,7 +52,9 @@ const suggestions = [
 function Welcome({
   ask,
   disabled,
+  general,
 }: {
+  general: boolean;
   ask: (text: string) => void;
   disabled: boolean;
 }) {
@@ -74,20 +76,20 @@ function Welcome({
           <span>Design with understanding.</span>
         </h1>
         <p>
-          {HOSTED
-            ? "Explore civil engineering concepts from the references available to this deployment."
-            : "Explore civil engineering concepts with evidence from IS 456:2000."}
+          {general
+            ? "Ask the general AI assistant about civil engineering concepts."
+            : HOSTED ? "Ask about civil engineering concepts." : "Explore civil engineering concepts with evidence from IS 456:2000."}
         </p>
         <Blueprint />
       </div>
       <div className="workspace-facts">
         <span>
           <BookOpen size={16} />
-          {HOSTED ? "Reference access varies" : "IS 456:2000 indexed"}
+          {general ? "General AI assistant" : HOSTED ? "Hosted chat" : "IS 456:2000 indexed"}
         </span>
         <span>
           <ScanLine size={16} />
-          Source-linked passages
+          {general || HOSTED ? "No verified references" : "Source-linked passages"}
         </span>
         <span>
           <ShieldCheck size={16} />
@@ -99,7 +101,7 @@ function Welcome({
         <span>Choose a question to begin</span>
       </div>
       <div className="suggestion-grid">
-        {suggestions.map(({ tag, title, question, icon: Icon }) => (
+        {(general || HOSTED ? suggestions.filter(({ question }) => !question.includes("IS 456")) : suggestions).map(({ tag, title, question, icon: Icon }) => (
           <button
             key={tag}
             className="suggestion-card"
@@ -129,11 +131,10 @@ function Welcome({
       <div className="research-note">
         <BookOpen size={19} />
         <p>
-          <strong>Grounded in the reference, transparent by design.</strong>
-          <span>
-            Responses are exact indexed passages with source references. Review
-            the original provisions before applying them.
-          </span>
+          <strong>{general || HOSTED ? "General educational guidance" : "Source-linked responses"}</strong>
+          <span>{general || HOSTED
+            ? "Gemini generates responses without a reference library or IS 456 verification. Avoid sharing confidential information."
+            : "Responses are indexed passages with source references. Review the original provisions before applying them."}</span>
         </p>
         <Link href="/library">View library</Link>
       </div>
@@ -240,7 +241,9 @@ function ChatMessage({
       <div className="message-main">
         <div className="message-heading">
           <strong>{assistant ? "Smart Civilian" : "You"}</strong>
-          {assistant && <span className="mode-label">Extractive research</span>}
+          {assistant && message.status === "complete" && (
+            <span className="mode-label">{message.answerMode === "general" ? "General AI assistant" : "Extractive research"}</span>
+          )}
         </div>
         {message.status === "failed" || message.status === "stopped" ? (
           <div className="message-error" role="status">
@@ -295,7 +298,9 @@ function Composer({
   send,
   stop,
   ready,
+  general,
 }: {
+  general: boolean;
   busy: boolean;
   send: (text: string) => void;
   stop: () => void;
@@ -328,7 +333,7 @@ function Composer({
           value={draft}
           maxLength={4000}
           rows={2}
-          placeholder="Ask about slab design, reinforcement, or IS 456 provisions…"
+          placeholder={general || HOSTED ? "Ask about a civil engineering concept…" : "Ask about slab design, reinforcement, or IS 456 provisions…"}
           disabled={!ready}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
@@ -345,7 +350,7 @@ function Composer({
         <div className="composer-bottom">
           <span className="reference-chip">
             <BookOpen size={14} />
-            {HOSTED ? "Reference research" : "IS 456:2000"}
+            {general ? "General AI assistant" : HOSTED ? "Hosted chat" : "IS 456:2000"}
             <span className="chip-dot" />
           </span>
           <div className="composer-controls">
@@ -388,7 +393,7 @@ function Composer({
 export function ChatWorkspace() {
   const workspace = useWorkspace();
   const health = useHealth();
-  const { chatDisabled } = health;
+  const { chatDisabled, generalChat } = health;
   const scroll = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
   const end = useRef<HTMLDivElement>(null);
@@ -434,13 +439,14 @@ export function ChatWorkspace() {
         )}
         {!messages.length && chatDisabled ? null : !messages.length ? (
           <Welcome
+            general={generalChat}
             ask={(q) => void workspace.send(q)}
             disabled={!workspace.ready || workspace.busy || chatDisabled}
           />
         ) : (
           <div className="conversation">
             <div className="conversation-title">
-              <span>RESEARCH CONVERSATION</span>
+              <span>{generalChat ? "GENERAL AI · NO VERIFIED REFERENCES" : "RESEARCH CONVERSATION"}</span>
               <p>{workspace.active?.title}</p>
             </div>
             {messages.map((message, i) => (
@@ -475,6 +481,7 @@ export function ChatWorkspace() {
       <Composer
         key={workspace.activeId || "new"}
         busy={workspace.busy}
+        general={generalChat}
         send={(q) => {
           follow.current = true;
           void workspace.send(q);

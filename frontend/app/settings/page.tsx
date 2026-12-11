@@ -93,17 +93,16 @@ export default function SettingsPage() {
           </div>
           <div>
             <Cpu size={18} />
-            <span>Ollama model</span>
+            <span>{health.generalChat ? "AI provider" : "Ollama model"}</span>
             <strong>
-              {health.data?.checks.ollama?.model || "Not confirmed"}
+              {health.generalChat ? "Gemini" : health.data?.checks.ollama?.model || "Not confirmed"}
             </strong>
           </div>
           <div>
             <Database size={18} />
             <span>Indexed passages</span>
             <strong>
-              {health.data?.checks.index?.count?.toLocaleString() ||
-                "Not confirmed"}
+              {health.generalChat ? "No reference library" : health.data?.checks.index?.count?.toLocaleString() || "Not confirmed"}
             </strong>
           </div>
         </div>
@@ -119,6 +118,8 @@ export default function SettingsPage() {
             <dd>
               {health.chatDisabled ? (
                 "Chat disabled"
+              ) : health.generalChat ? (
+                "General AI assistant · no verified references"
               ) : (
                 <>
                   Extractive{" "}

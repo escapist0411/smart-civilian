@@ -57,12 +57,13 @@ function useHealthState() {
   const data = state.error ? undefined : state.data;
   const checking = state.loading && !state.data && !state.error;
   const calculatorOnline = Boolean(data);
-  const chatDisabled = state.data?.rag_enabled === false;
+  const generalChat = state.data?.chat_mode === "general";
+  const chatDisabled = state.data?.rag_enabled === false && !generalChat;
   const chatOnline =
     data?.status === "ok" &&
     !chatDisabled &&
-    data.checks.ollama?.available === true &&
-    (data.checks.index?.count ?? 0) > 0 &&
+    (generalChat || (data.checks.ollama?.available === true &&
+      (data.checks.index?.count ?? 0) > 0)) &&
     !chatRequestUnavailable;
   return {
     ...state,
@@ -71,6 +72,7 @@ function useHealthState() {
     checking,
     calculatorOnline,
     chatDisabled,
+    generalChat,
     chatOnline,
     setChatRequestUnavailable,
   };

@@ -11,7 +11,7 @@ export interface Source {
 }
 export interface Completion {
   sources: Source[];
-  answer_mode: "extractive";
+  answer_mode: "extractive" | "general";
   visualization: unknown;
 }
 export interface Message {
@@ -20,6 +20,7 @@ export interface Message {
   content: string;
   status: "complete" | "streaming" | "failed" | "stopped";
   sources: Source[];
+  answerMode?: Completion["answer_mode"];
   error?: string;
   createdAt: number;
 }
@@ -32,6 +33,7 @@ export interface Conversation {
 }
 export interface Health {
   rag_enabled?: boolean;
+  chat_mode?: "general";
   status: "ok" | "degraded";
   service: string;
   checks: {

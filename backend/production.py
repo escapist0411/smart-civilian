@@ -75,7 +75,7 @@ class RequestGuard:
                                headers=headers)(scope, receive, send)
 
         chat = path in CHAT_PATHS
-        if chat and not self.config.chat_enabled:
+        if chat and not (self.config.chat_enabled or self.config.hosted_chat_enabled):
             return await reject(503, "rag_disabled", "Chat is unavailable in this deployment. The slab calculator is available.")
 
         limited = self.config.APP_ENV == "production"

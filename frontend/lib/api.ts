@@ -129,7 +129,7 @@ function readableError(
   if (cancelled) return new ApiError("Generation stopped.", "cancelled");
   if (error instanceof ApiError) return error;
   return new ApiError(
-    "Cannot reach the backend. Check that the local service is running, then retry.",
+    HOSTED ? "Cannot reach the backend. Please retry." : "Cannot reach the backend. Check that the local service is running, then retry.",
     "network",
   );
 }
@@ -218,10 +218,10 @@ export async function streamChat(
         terminal = true;
         if (event.success !== true)
           throw new ApiError("Generation did not complete. Please retry.");
-        if (event.answer_mode !== "extractive")
+        if (event.answer_mode !== "extractive" && event.answer_mode !== "general")
           throw new ApiError("Unsupported answer mode received.", "protocol");
         result = {
-          answer_mode: "extractive",
+          answer_mode: event.answer_mode,
           sources: parseSources(event.sources),
           visualization: event.visualization,
         };

@@ -39,6 +39,13 @@ class Settings:
     CHROMA_COLLECTION: str = os.getenv("CHROMA_COLLECTION", "smart_civilian")
 
     LLM_PROVIDER: str = os.getenv("LLM_PROVIDER", "ollama").lower()
+    HOSTED_GEMINI = flag("HOSTED_GEMINI", False)
+    HOSTED_GEMINI_KEY = os.getenv("GEMINI_API_KEY") or os.getenv("Gemini", "")
+
+    @property
+    def hosted_chat_enabled(self) -> bool:
+        return self.APP_ENV == "production" and self.HOSTED_GEMINI and bool(self.HOSTED_GEMINI_KEY.strip())
+
     @property
     def chat_enabled(self) -> bool:
         return self.RAG_ENABLED and self.LLM_PROVIDER != "disabled"

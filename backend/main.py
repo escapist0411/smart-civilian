@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from calculator_api import router as calculator_router
 from config import settings
 from errors import BackendError
+from gemini_chat import general_answer, general_events
 from production import RequestGuard, origins_for
 from ollama_runtime import verify_ollama_model
 
@@ -41,8 +42,8 @@ def get_retriever():
 
 
 app = FastAPI(
-    title="Smart Civilian RAG API",
-    description="AI assistant for civil engineering slab design based on IS 456:2000",
+    title="Smart Civilian API",
+    description="Deterministic slab calculator and chat",
     version="1.0.0",
 )
 
@@ -89,6 +90,8 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
 @app.get("/health")
 async def health():
     checks = {}
+    if settings.hosted_chat_enabled:
+        return {"status": "ok", "service": "smart-civilian-rag", "rag_enabled": False, "chat_mode": "general", "checks": checks}
     if not settings.chat_enabled:
         return {"status": "ok", "service": "smart-civilian-rag", "rag_enabled": False, "checks": checks}
 
@@ -129,6 +132,15 @@ async def chat(req: ChatRequest):
     if not req.message.strip():
         raise HTTPException(status_code=400, detail="Message cannot be empty")
 
+    if settings.hosted_chat_enabled:
+        result = await general_answer(req.message, settings.HOSTED_GEMINI_KEY)
+        if req.stream:
+            return StreamingResponse(
+                general_events(result), media_type="text/event-stream",
+                headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+            )
+        return ChatResponse(**result)
+
     if req.stream:
         return StreamingResponse(
             query_rag_stream(req.message),
@@ -149,6 +161,9 @@ async def chat_sync(req: ChatRequest):
     """Non-streaming chat endpoint — always returns full JSON."""
     if not req.message.strip():
         raise HTTPException(status_code=400, detail="Message cannot be empty")
+
+    if settings.hosted_chat_enabled:
+        return ChatResponse(**await general_answer(req.message, settings.HOSTED_GEMINI_KEY))
 
     result = await query_rag(req.message)
     return ChatResponse(**result)
