@@ -7,6 +7,7 @@ import {
   useEffect,
   useReducer,
   useRef,
+  useState,
   type ReactNode,
 } from "react";
 import { ApiError, getHealth } from "@/lib/api";
@@ -20,9 +21,11 @@ function useHealthState() {
       ...next,
       // A refresh or transient outage does not change known deployment capabilities.
       data: next.data || previous.data,
+      error: next.loading ? previous.error : next.error,
     }),
     { loading: true },
   );
+  const [chatRequestUnavailable, setChatRequestUnavailable] = useState(false);
   const current = useRef<AbortController | null>(null);
   const refresh = useCallback(async () => {
     current.current?.abort();
@@ -51,10 +54,25 @@ function useHealthState() {
       current.current?.abort();
     };
   }, [refresh]);
+  const data = state.error ? undefined : state.data;
+  const checking = state.loading && !state.data && !state.error;
+  const calculatorOnline = Boolean(data);
+  const chatDisabled = state.data?.rag_enabled === false;
+  const chatOnline =
+    data?.status === "ok" &&
+    !chatDisabled &&
+    data.checks.ollama?.available === true &&
+    (data.checks.index?.count ?? 0) > 0 &&
+    !chatRequestUnavailable;
   return {
     ...state,
+    data,
     refresh,
-    online: !state.error && state.data?.status === "ok",
+    checking,
+    calculatorOnline,
+    chatDisabled,
+    chatOnline,
+    setChatRequestUnavailable,
   };
 }
 

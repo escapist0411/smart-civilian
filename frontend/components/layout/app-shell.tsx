@@ -276,17 +276,29 @@ function Shell({ children }: { children: ReactNode }) {
           <div className="header-actions">
             <Link
               href="/settings"
-              className={`connection ${health.online ? "online" : health.loading ? "checking" : "offline"}`}
-              title={health.error || "View service status"}
+              className="connection-group"
+              title="View service status"
             >
-              <span />
-              {health.loading
-                ? "Checking services"
-                : health.online
-                  ? health.data?.rag_enabled === false
-                    ? "Calculator online"
-                    : "System online"
-                  : "Service unavailable"}
+              <span
+                className={`connection ${health.calculatorOnline ? "online" : health.checking ? "checking" : "offline"}`}
+              >
+                <span aria-hidden="true" />
+                {health.checking
+                  ? "Checking Calculator"
+                  : health.calculatorOnline
+                    ? "Calculator Online"
+                    : "Calculator Offline"}
+              </span>
+              <span
+                className={`connection ${health.chatOnline ? "online" : "checking"}`}
+              >
+                <span aria-hidden="true" />
+                {health.checking
+                  ? "Checking AI Chat"
+                  : health.chatOnline
+                    ? "AI Chat Online"
+                    : "AI Chat Unavailable"}
+              </span>
             </Link>
             <span className="topbar-divider" />
             <span className="edition">{HOSTED ? "HOSTED" : "LOCAL MVP"}</span>
@@ -402,11 +414,11 @@ function Shortcuts({
 export function AppShell({ children }: { children: ReactNode }) {
   return (
     <MotionConfig reducedMotion="user">
-      <WorkspaceProvider>
-        <HealthProvider>
+      <HealthProvider>
+        <WorkspaceProvider>
           <Shell>{children}</Shell>
-        </HealthProvider>
-      </WorkspaceProvider>
+        </WorkspaceProvider>
+      </HealthProvider>
     </MotionConfig>
   );
 }

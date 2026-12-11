@@ -437,6 +437,10 @@ button {
   gap: 19px;
   align-items: center;
 }
+.connection-group {
+  display: grid;
+  gap: 3px;
+}
 .connection {
   font-size: 12px;
   display: flex;

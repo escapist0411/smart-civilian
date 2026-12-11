@@ -97,29 +97,37 @@ test("mobile calculator shows geometry errors, loading, connection failures and 
   await page.screenshot({ path: "test-results/mobile-slab.png" });
 });
 
-test("calculator stays usable when research chat is disabled", async ({
-  page,
-}) => {
-  await page.route("**/health", (route) =>
-    route.fulfill({
-      headers: { "access-control-allow-origin": "*" },
-      json: {
-        status: "ok",
-        service: "smart-civilian-rag",
-        rag_enabled: false,
-        checks: {},
-      },
-    }),
-  );
-  await page.goto("/");
-  await expect(
-    page.getByRole("heading", { name: "Research chat is unavailable" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("textbox", { name: "Ask a civil engineering question" }),
-  ).toBeDisabled();
-  await page.getByRole("link", { name: "Open RCC slab calculator" }).click();
-  await page.getByRole("button", { name: "Load worked example" }).click();
-  await page.getByRole("button", { name: "Calculate", exact: true }).click();
-  await expect(page.locator(".slab-metrics")).toContainText("13.0781");
-});
+for (const state of ["disabled", "degraded"] as const) {
+  test(`calculator stays online when AI chat is ${state}`, async ({ page }) => {
+    await page.route("**/health", (route) =>
+      route.fulfill({
+        status: state === "disabled" ? 200 : 503,
+        headers: { "access-control-allow-origin": "*" },
+        json: {
+          status: state === "disabled" ? "ok" : "degraded",
+          service: "smart-civilian-rag",
+          rag_enabled: state !== "disabled",
+          checks: {},
+        },
+      }),
+    );
+    await page.goto("/");
+    const header = page.locator("header.topbar");
+    await expect(header.getByText("Calculator Online")).toBeVisible();
+    await expect(header.getByText("AI Chat Unavailable")).toBeVisible();
+    if (state === "disabled") {
+      await expect(
+        page.getByRole("heading", { name: "Research chat is unavailable" }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("textbox", { name: "Ask a civil engineering question" }),
+      ).toBeDisabled();
+    }
+    await page
+      .getByRole("link", { name: "RCC Slab Calculator", exact: true })
+      .click();
+    await page.getByRole("button", { name: "Load worked example" }).click();
+    await page.getByRole("button", { name: "Calculate", exact: true }).click();
+    await expect(page.locator(".slab-metrics")).toContainText("13.0781");
+  });
+}

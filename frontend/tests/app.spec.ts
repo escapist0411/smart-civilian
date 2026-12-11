@@ -46,7 +46,7 @@ test("live RAG, source cards, copy, rename, refresh, switch and delete", async (
   }
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/");
-  await expect(page.getByText("System online")).toBeVisible();
+  await expect(page.getByText("Calculator Online")).toBeVisible();
   await expect(
     page.getByRole("heading", { name: /Build on knowledge/ }),
   ).toBeInViewport();
@@ -187,7 +187,7 @@ test("interrupted stream and offline backend produce clear recoverable errors", 
     route.fulfill({ headers, body: 'data: {"token":"Incomplete text"}\n\n' }),
   );
   await page.goto("/");
-  await expect(page.getByText("Service unavailable")).toBeVisible();
+  await expect(page.getByText("Calculator Offline")).toBeVisible();
   await page.getByRole("textbox").fill("Interrupted");
   await page.getByRole("button", { name: "Send question" }).click();
   await expect(
@@ -200,7 +200,7 @@ test("interrupted stream and offline backend produce clear recoverable errors", 
   );
   await page.getByRole("link", { name: "Settings", exact: true }).click();
   await expect(
-    page.getByText("Research services need attention"),
+    page.getByRole("status").getByText("Calculator Offline"),
   ).toBeVisible();
 });
 test("themes, library, calculator, keyboard shortcut and mobile layout", async ({
@@ -262,4 +262,44 @@ test("themes, library, calculator, keyboard shortcut and mobile layout", async (
     fullPage: true,
   });
   expect(errors).toEqual([]);
+});
+
+test("chat HTTP 503 updates the AI indicator independently", async ({
+  page,
+}) => {
+  await page.route("**/health", (route) =>
+    route.fulfill({
+      headers: { "access-control-allow-origin": "*" },
+      json: {
+        status: "ok",
+        service: "smart-civilian-rag",
+        rag_enabled: true,
+        checks: {
+          index: { collection: "test", count: 1, dimension: 384 },
+          ollama: { available: true, model: "fixture" },
+        },
+      },
+    }),
+  );
+  await page.route("**/api/chat", (route) =>
+    route.fulfill({
+      status: 503,
+      headers: { "access-control-allow-origin": "*" },
+      json: {
+        detail: {
+          code: "retrieval_unavailable",
+          message: "AI is temporarily unavailable.",
+        },
+      },
+    }),
+  );
+  await page.goto("/");
+  const header = page.locator("header.topbar");
+  await expect(header.getByText("AI Chat Online")).toBeVisible();
+  await page
+    .getByRole("textbox", { name: "Ask a civil engineering question" })
+    .fill("Test question");
+  await page.getByRole("button", { name: "Send question" }).click();
+  await expect(header.getByText("AI Chat Unavailable")).toBeVisible();
+  await expect(header.getByText("Calculator Online")).toBeVisible();
 });

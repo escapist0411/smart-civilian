@@ -8,6 +8,7 @@ import {
   useRef,
   type ReactNode,
 } from "react";
+import { useHealth } from "./use-health";
 import { ApiError, streamChat } from "@/lib/api";
 import { restoreHistory, serializeHistory, STORAGE_KEY } from "@/lib/storage";
 import type { Conversation, Message, Theme } from "@/lib/types";
@@ -42,6 +43,7 @@ interface Workspace extends State {
 const Context = createContext<Workspace | null>(null);
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, initial);
+  const { setChatRequestUnavailable } = useHealth();
   const running = useRef<{
     controller: AbortController;
     conversationId: string;
@@ -248,6 +250,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           },
         );
         if (running.current !== request) return;
+        setChatRequestUnavailable(false);
         updateMessage(conversationId, messageId, (m) => ({
           ...m,
           status: "complete",
@@ -255,6 +258,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         }));
       } catch (error) {
         if (running.current !== request) return;
+        if (error instanceof ApiError && error.status === 503)
+          setChatRequestUnavailable(true);
         updateMessage(conversationId, messageId, (m) => ({
           ...m,
           content: "",
@@ -272,7 +277,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         if (running.current === request) running.current = null;
       }
     },
-    [state.activeId, state.ready, updateMessage],
+    [state.activeId, state.ready, updateMessage, setChatRequestUnavailable],
   );
   const active = state.conversations.find((c) => c.id === state.activeId);
   const busy = state.conversations.some((c) =>

@@ -388,7 +388,7 @@ function Composer({
 export function ChatWorkspace() {
   const workspace = useWorkspace();
   const health = useHealth();
-  const chatDisabled = health.data?.rag_enabled === false;
+  const { chatDisabled } = health;
   const scroll = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
   const end = useRef<HTMLDivElement>(null);

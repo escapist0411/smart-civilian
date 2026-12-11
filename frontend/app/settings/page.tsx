@@ -40,12 +40,12 @@ export default function SettingsPage() {
           </button>
         </div>
         <div
-          className={`status-banner ${health.online ? "healthy" : "unhealthy"}`}
+          className={`status-banner ${health.calculatorOnline ? "healthy" : "unhealthy"}`}
           role="status"
         >
           {health.loading ? (
             <LoaderCircle size={20} className="spin" />
-          ) : health.online ? (
+          ) : health.calculatorOnline ? (
             <Check size={20} />
           ) : (
             <Wifi size={20} />
@@ -54,18 +54,16 @@ export default function SettingsPage() {
             <strong>
               {health.loading
                 ? "Checking services…"
-                : health.online
-                  ? health.data?.rag_enabled === false
-                    ? "Calculator available · research chat disabled"
-                    : "All services are available"
-                  : "Research services need attention"}
+                : health.calculatorOnline
+                  ? "Calculator Online"
+                  : "Calculator Offline"}
             </strong>
             <p>
               {health.error ||
-                (health.data?.rag_enabled === false
-                  ? "This backend serves deterministic calculations. Research chat requires a configured model and approved corpus."
-                  : health.data?.status === "degraded"
-                    ? "The backend is reachable, but its index or Ollama model is unavailable."
+                (health.chatDisabled
+                  ? "AI chat is disabled for this deployment. The calculator runs independently."
+                  : health.calculatorOnline && !health.chatOnline
+                    ? "The calculator is reachable. The AI model or document index is unavailable."
                     : "Readiness checks verify the index and model availability, not answer accuracy.")}
             </p>
           </div>
@@ -80,6 +78,17 @@ export default function SettingsPage() {
                 : health.data
                   ? "Reachable"
                   : "Unavailable"}
+            </strong>
+          </div>
+          <div>
+            <Cpu size={18} />
+            <span>AI Chat</span>
+            <strong>
+              {health.checking
+                ? "Checking"
+                : health.chatOnline
+                  ? "AI Chat Online"
+                  : "AI Chat Unavailable"}
             </strong>
           </div>
           <div>
@@ -108,7 +117,7 @@ export default function SettingsPage() {
           <div>
             <dt>Answer mode</dt>
             <dd>
-              {health.data?.rag_enabled === false ? (
+              {health.chatDisabled ? (
                 "Chat disabled"
               ) : (
                 <>

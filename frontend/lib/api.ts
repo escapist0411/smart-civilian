@@ -14,6 +14,7 @@ export class ApiError extends Error {
       | "cancelled"
       | "protocol"
       | "service" = "service",
+    public status?: number,
   ) {
     super(message);
     this.name = "ApiError";
@@ -140,14 +141,16 @@ async function httpError(response: Response): Promise<ApiError> {
       record(body.detail) &&
       typeof body.detail.message === "string"
     )
-      return new ApiError(body.detail.message);
+      return new ApiError(body.detail.message, "service", response.status);
     if (record(body) && typeof body.detail === "string")
-      return new ApiError(body.detail);
+      return new ApiError(body.detail, "service", response.status);
   } catch {
     /* Fall back to a safe status message, never render server HTML. */
   }
   return new ApiError(
     `The backend could not complete the request (HTTP ${response.status}).`,
+    "service",
+    response.status,
   );
 }
 export async function streamChat(
@@ -194,11 +197,22 @@ export async function streamChat(
       if (!record(event))
         throw new ApiError("Invalid stream event.", "protocol");
       if (event.error !== undefined) {
-        const message =
-          record(event.error) && typeof event.error.message === "string"
-            ? event.error.message
-            : "Generation failed. Please retry.";
-        throw new ApiError(message);
+        const detail = record(event.error) ? event.error : {};
+        const status = [
+          "rag_disabled",
+          "retrieval_unavailable",
+          "backend_unavailable",
+          "invalid_provider",
+        ].includes(String(detail.code))
+          ? 503
+          : undefined;
+        throw new ApiError(
+          typeof detail.message === "string"
+            ? detail.message
+            : "Generation failed. Please retry.",
+          "service",
+          status,
+        );
       }
       if (event.done === true) {
         terminal = true;
@@ -268,24 +282,12 @@ export async function getHealth(signal?: AbortSignal): Promise<Health> {
         "The backend returned an invalid health response.",
         "protocol",
       );
-    if (body.status === "ok" && body.rag_enabled !== false) {
-      const index = body.checks.index,
-        ollama = body.checks.ollama;
-      if (
-        !record(index) ||
-        typeof index.count !== "number" ||
-        typeof index.collection !== "string" ||
-        typeof index.dimension !== "number" ||
-        !record(ollama) ||
-        ollama.available !== true ||
-        typeof ollama.model !== "string"
-      )
-        throw new ApiError(
-          "The backend readiness details are incomplete.",
-          "protocol",
-        );
-    }
-    return body as unknown as Health;
+    // The API can be reachable while its model/index readiness returns HTTP 503.
+    // Optional AI metadata never determines calculator availability.
+    return {
+      ...body,
+      status: response.status === 503 ? "degraded" : body.status,
+    } as Health;
   } catch (error) {
     throw readableError(error, timeout.timedOut(), Boolean(signal?.aborted));
   } finally {
