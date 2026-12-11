@@ -14,9 +14,13 @@ import type { Health } from "@/lib/types";
 function useHealthState() {
   const [state, set] = useReducer(
     (
-      _: { data?: Health; loading: boolean; error?: string },
+      previous: { data?: Health; loading: boolean; error?: string },
       next: { data?: Health; loading: boolean; error?: string },
-    ) => next,
+    ) => ({
+      ...next,
+      // A refresh or transient outage does not change known deployment capabilities.
+      data: next.data || previous.data,
+    }),
     { loading: true },
   );
   const current = useRef<AbortController | null>(null);
@@ -39,13 +43,19 @@ function useHealthState() {
   }, []);
   useEffect(() => {
     void refresh();
-    const timer = setInterval(() => void refresh(), 30_000);
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") void refresh();
+    }, 30_000);
     return () => {
       clearInterval(timer);
       current.current?.abort();
     };
   }, [refresh]);
-  return { ...state, refresh, online: state.data?.status === "ok" };
+  return {
+    ...state,
+    refresh,
+    online: !state.error && state.data?.status === "ok",
+  };
 }
 
 const HealthContext = createContext<ReturnType<typeof useHealthState> | null>(
