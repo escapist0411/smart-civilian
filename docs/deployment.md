@@ -44,7 +44,7 @@ An accountless Vercel deployment was attempted for the API, but the CLI required
 
 ## Optional hosted general AI chat
 
-Set the sensitive server-side Production variable `GEMINI_API_KEY` on the API project only. The deployment also accepts the exact legacy name `Gemini`. Use a Google AI Studio Free Tier project with no linked billing account, then redeploy the API. The endpoint uses Gemini 2.5 Flash-Lite and no paid tools. The calculator is independent of inference. Hosted questions are sent to Gemini, with no document retrieval and no verified references. The chat API retains both JSON and SSE response formats. The hosted SSE endpoint sends the complete answer as one token event after generation and reference checks. Google applies the project's free quota, which may affect availability.
+Set the sensitive server-side Production variable `GEMINI_API_KEY` on the API project only. The deployment also accepts the exact legacy name `Gemini`. Use a Google AI Studio Free Tier project with no linked billing account, then redeploy the API. The endpoint uses Gemini 3.5 Flash-Lite and no paid tools. The calculator is independent of inference. Hosted questions are sent to Gemini, with no document retrieval and no verified references. The chat API retains both JSON and SSE response formats. The hosted SSE endpoint sends the complete answer as one token event after generation and reference checks. Google applies the project's free quota, which may affect availability.
 
 ## Public corpus and inference gate
 

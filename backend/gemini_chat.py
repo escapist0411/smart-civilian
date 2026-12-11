@@ -1,13 +1,15 @@
 """Stateless hosted general chat. No retrieval, tools, or user-provided sources."""
 
 import json
+import logging
 import re
 
 import httpx
 
 from errors import BackendError
 
-MODEL = "gemini-2.5-flash-lite"
+logger = logging.getLogger(__name__)
+MODEL = "gemini-3.5-flash-lite"
 URL = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent"
 SYSTEM_INSTRUCTION = (
     "You are Smart Civilian's general AI assistant. Explain general concepts in plain English. "
@@ -30,11 +32,11 @@ async def general_answer(message: str, key: str) -> dict:
         async with httpx.AsyncClient(timeout=20, trust_env=False) as client:
             response = await client.post(
                 URL,
-                headers={"x-goog-api-key": key},
+                headers={"x-goog-api-key": key.strip()},
                 json={
                     "systemInstruction": {"parts": [{"text": SYSTEM_INSTRUCTION}]},
                     "contents": [{"role": "user", "parts": [{"text": message}]}],
-                    "generationConfig": {"maxOutputTokens": 600, "thinkingConfig": {"thinkingBudget": 0}},
+                    "generationConfig": {"maxOutputTokens": 600, "thinkingConfig": {"thinkingLevel": "minimal"}},
                 },
             )
             response.raise_for_status()
@@ -43,7 +45,16 @@ async def general_answer(message: str, key: str) -> dict:
         parts = candidate.get("content", {}).get("parts", [])
         answer = "".join(part.get("text", "") for part in parts if not part.get("thought")).strip()
     except httpx.HTTPStatusError as exc:
-        if exc.response.status_code == 429:
+        status = exc.response.status_code
+        logger.warning("Gemini request failed with HTTP %s", status)
+        try:
+            details = exc.response.json().get("error", {}).get("details", [])
+            invalid_key = any(item.get("reason") in {"API_KEY_INVALID", "API_KEY_SERVICE_BLOCKED"} for item in details)
+        except (ValueError, TypeError, AttributeError):
+            invalid_key = False
+        if invalid_key:
+            raise BackendError("inference_credentials", "The AI provider rejected the deployment credential.", 503) from None
+        if status == 429:
             raise BackendError("inference_quota", "The AI provider's request limit was reached. Try again later.", 429) from None
         raise BackendError("inference_unavailable", "The AI provider is unavailable. Try again later.", 503) from None
     except (httpx.RequestError, ValueError, TypeError, AttributeError):

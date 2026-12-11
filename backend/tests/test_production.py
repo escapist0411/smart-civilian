@@ -48,6 +48,29 @@ class ProductionTests(unittest.TestCase):
                 self.assertEqual(response.json()["detail"]["code"], "rag_disabled")
             retriever.assert_not_called()
 
+    def test_general_chat_preserves_json_and_sse_without_retrieval(self):
+        result = {"answer": "Example response", "sources": [], "answer_mode": "general", "visualization": None}
+        with (
+            patch.object(settings, "APP_ENV", "production"),
+            patch.object(settings, "RAG_ENABLED", False),
+            patch.object(settings, "HOSTED_GEMINI", True),
+            patch.object(settings, "HOSTED_GEMINI_KEY", "test-key"),
+            patch("main.get_retriever") as retriever,
+            patch("main.general_answer", return_value=result) as answer,
+            TestClient(app) as client,
+        ):
+            health = client.get("/health").json()
+            self.assertFalse(health["rag_enabled"])
+            self.assertEqual(health["chat_mode"], "general")
+            self.assertEqual(client.post("/api/chat/sync", json={"message": "example"}).json(), result)
+            self.assertEqual(client.post("/api/chat", json={"message": "example", "stream": False}).json(), result)
+            stream = client.post("/api/chat", json={"message": "example"})
+            self.assertIn("text/event-stream", stream.headers["content-type"])
+            self.assertIn('"token": "Example response"', stream.text)
+            self.assertIn('"answer_mode": "general"', stream.text)
+            answer.assert_awaited_with("example", "test-key")
+            retriever.assert_not_called()
+
     def test_massive_body_rejected_and_validation_input_not_echoed(self):
         with TestClient(app) as client:
             self.assertEqual(client.post("/api/chat", json={"message": "a" * 66000}).status_code, 413)
