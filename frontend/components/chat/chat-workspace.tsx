@@ -1,4 +1,5 @@
 "use client";
+import { useHealth } from "@/hooks/use-health";
 import { HOSTED } from "@/lib/api";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -386,6 +387,8 @@ function Composer({
 }
 export function ChatWorkspace() {
   const workspace = useWorkspace();
+  const health = useHealth();
+  const chatDisabled = health.data?.rag_enabled === false;
   const scroll = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
   const end = useRef<HTMLDivElement>(null);
@@ -414,10 +417,25 @@ export function ChatWorkspace() {
           }
         }}
       >
-        {!messages.length ? (
+        {chatDisabled && (
+          <div className="conversation">
+            <div className="settings-card" role="status">
+              <h2>Research chat is unavailable</h2>
+              <p>
+                The public release runs the deterministic calculator. Research
+                chat stays available in the local installation with an
+                authorized corpus and Ollama.
+              </p>
+              <Link href="/calculator" className="button primary mt-4">
+                Open RCC slab calculator
+              </Link>
+            </div>
+          </div>
+        )}
+        {!messages.length && chatDisabled ? null : !messages.length ? (
           <Welcome
             ask={(q) => void workspace.send(q)}
-            disabled={!workspace.ready || workspace.busy}
+            disabled={!workspace.ready || workspace.busy || chatDisabled}
           />
         ) : (
           <div className="conversation">
@@ -429,7 +447,7 @@ export function ChatWorkspace() {
               <ChatMessage
                 key={message.id}
                 message={message}
-                busy={workspace.busy}
+                busy={workspace.busy || chatDisabled}
                 retry={() => {
                   const question = messages
                     .slice(0, i)
@@ -462,7 +480,7 @@ export function ChatWorkspace() {
           void workspace.send(q);
         }}
         stop={workspace.stop}
-        ready={workspace.ready}
+        ready={workspace.ready && !chatDisabled}
       />
     </div>
   );

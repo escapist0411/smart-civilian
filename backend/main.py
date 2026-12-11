@@ -15,13 +15,30 @@ from pydantic import BaseModel, Field
 
 from calculator_api import router as calculator_router
 from config import settings
-from rag_chain import query_rag, query_rag_stream
-from retriever import get_retriever
 from errors import BackendError
 from production import RequestGuard, origins_for
 from ollama_runtime import verify_ollama_model
 
 logger = logging.getLogger(__name__)
+
+# Keep model, embedding, and vector dependencies outside the calculator boot path.
+async def query_rag(message: str):
+    from rag_chain import query_rag as run
+
+    return await run(message)
+
+
+def query_rag_stream(message: str):
+    from rag_chain import query_rag_stream as stream
+
+    return stream(message)
+
+
+def get_retriever():
+    from retriever import get_retriever as get
+
+    return get()
+
 
 app = FastAPI(
     title="Smart Civilian RAG API",
@@ -72,7 +89,7 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
 @app.get("/health")
 async def health():
     checks = {}
-    if not settings.RAG_ENABLED:
+    if not settings.chat_enabled:
         return {"status": "ok", "service": "smart-civilian-rag", "rag_enabled": False, "checks": checks}
 
     try:

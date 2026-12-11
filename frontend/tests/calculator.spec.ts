@@ -96,3 +96,30 @@ test("mobile calculator shows geometry errors, loading, connection failures and 
   ).toBe(true);
   await page.screenshot({ path: "test-results/mobile-slab.png" });
 });
+
+test("calculator stays usable when research chat is disabled", async ({
+  page,
+}) => {
+  await page.route("**/health", (route) =>
+    route.fulfill({
+      headers: { "access-control-allow-origin": "*" },
+      json: {
+        status: "ok",
+        service: "smart-civilian-rag",
+        rag_enabled: false,
+        checks: {},
+      },
+    }),
+  );
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Research chat is unavailable" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("textbox", { name: "Ask a civil engineering question" }),
+  ).toBeDisabled();
+  await page.getByRole("link", { name: "Open RCC slab calculator" }).click();
+  await page.getByRole("button", { name: "Load worked example" }).click();
+  await page.getByRole("button", { name: "Calculate", exact: true }).click();
+  await expect(page.locator(".slab-metrics")).toContainText("13.0781");
+});

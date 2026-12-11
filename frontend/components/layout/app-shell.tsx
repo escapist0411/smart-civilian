@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 import { MotionConfig } from "motion/react";
 import { useWorkspace, WorkspaceProvider } from "@/hooks/use-workspace";
-import { useHealth } from "@/hooks/use-health";
+import { HealthProvider, useHealth } from "@/hooks/use-health";
 import { Modal } from "@/components/ui/modal";
 const links = [
   { href: "/", label: "AI Research Assistant", icon: MessageSquare },
@@ -403,7 +403,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <MotionConfig reducedMotion="user">
       <WorkspaceProvider>
-        <Shell>{children}</Shell>
+        <HealthProvider>
+          <Shell>{children}</Shell>
+        </HealthProvider>
       </WorkspaceProvider>
     </MotionConfig>
   );

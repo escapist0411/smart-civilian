@@ -1,8 +1,17 @@
 "use client";
-import { useCallback, useEffect, useReducer, useRef } from "react";
+import {
+  createContext,
+  createElement,
+  useCallback,
+  useContext,
+  useEffect,
+  useReducer,
+  useRef,
+  type ReactNode,
+} from "react";
 import { ApiError, getHealth } from "@/lib/api";
 import type { Health } from "@/lib/types";
-export function useHealth() {
+function useHealthState() {
   const [state, set] = useReducer(
     (
       _: { data?: Health; loading: boolean; error?: string },
@@ -37,4 +46,19 @@ export function useHealth() {
     };
   }, [refresh]);
   return { ...state, refresh, online: state.data?.status === "ok" };
+}
+
+const HealthContext = createContext<ReturnType<typeof useHealthState> | null>(
+  null,
+);
+
+export function HealthProvider({ children }: { children: ReactNode }) {
+  const health = useHealthState();
+  return createElement(HealthContext.Provider, { value: health }, children);
+}
+
+export function useHealth() {
+  const health = useContext(HealthContext);
+  if (!health) throw new Error("Missing health provider");
+  return health;
 }

@@ -39,6 +39,10 @@ class Settings:
     CHROMA_COLLECTION: str = os.getenv("CHROMA_COLLECTION", "smart_civilian")
 
     LLM_PROVIDER: str = os.getenv("LLM_PROVIDER", "ollama").lower()
+    @property
+    def chat_enabled(self) -> bool:
+        return self.RAG_ENABLED and self.LLM_PROVIDER != "disabled"
+
     OLLAMA_BASE_URL: str = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
     OLLAMA_MODEL: str = os.getenv("OLLAMA_MODEL", "llama3:latest")
     REQUEST_TIMEOUT: float = float(os.getenv("REQUEST_TIMEOUT", "180"))

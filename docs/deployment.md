@@ -1,25 +1,50 @@
-# Hosted deployment
+# ₹0 hosted deployment
 
-Selected topology: Vercel frontend, Railway HTTPS FastAPI service, Chroma on a Railway volume, and Ollama on a separate private Railway service. The GitHub workflow runs tests and builds only. Enable provider deployments after explicitly connecting and approving hosting.
+The supported public release uses **two projects in a personal Vercel Hobby workspace**: the Next.js frontend and a small FastAPI function serving the calculator. Use their included HTTPS subdomains. The API package forces chat off and includes no corpus, vector database, inference SDK, model, or remote storage integration. The complete local app still uses the existing Ollama and Chroma stack.
 
-## Release sequence
+## Provider decisions (11 December 2026)
 
-1. Confirm corpus permissions and approve the hosting budget. Indexed text is recoverable from Chroma and is subject to the same restrictions as the original document. Store neither the original personalized IS 456 PDF nor its index in Git, a public bucket, or a public app without redistribution rights. Keep public chat disabled while permission is unresolved. A new authorized corpus is the default public route.
-2. In Railway, connect the private monorepo and select `backend` as the root. Set Railway config path to `/backend/railway.toml` if required from the repository root. Create one replica and generate the HTTPS service domain. Set `APP_ENV=production`, `RAG_ENABLED=false`, and `FRONTEND_ORIGINS` to the anticipated exact Vercel HTTPS origin. `/live` is the process check. A calculator-only service needs no corpus or model.
-3. In Vercel, import the private repo under an eligible account, choose Next.js and set the project root to `frontend`. Configure the public HTTPS backend origin and hosted mode before building. Apply the final Vercel origin to Railway, then verify preflight and calculator requests from the browser. Keep unrelated preview origins out of the production allowlist.
-4. For full chat, attach an API volume at `/var/lib/smart-civilian` and set `CHROMA_PATH=/var/lib/smart-civilian/chroma`. Prepare the all-MiniLM-L6-v2 cache at `HF_HOME=/var/lib/smart-civilian/hf`. Provision through a private maintenance workflow, using the same dependencies. With no concurrent DB writers, transfer a consistent authorized Chroma snapshot in full, including SQLite and vector index files, or explicitly ingest an authorized replacement into an empty directory. Record the expected source labels, record count, and embedding model. An approved copy of the original collection must have 1,208 records and dimension 384. A replacement corpus has its own expected count.
-5. Create a **private** Railway service using root `deploy/ollama`. Attach a volume at `/models` sized for the existing 4.7 GB manifest plus headroom. The image fetches the existing `llama3:latest` tag only if missing and rejects a different manifest. If the tag changes, seed the exact authorized local manifest and blobs through private transfer. Independently compare the full digest returned by Ollama's `/api/tags` against the local original. Configure FastAPI with the internal Ollama URL, full digest, and approved corpus settings. Open no public port on the inference service. Enable hosted chat only after the corpus review.
-6. Run the smoke check below from a separate machine and run a real browser question. Confirm correct source metadata, SSE completion, an interrupted or unavailable service error followed by recovery, and a calculator result. Restart the API with its same volume and rerun the smoke check. Only then declare the public release deployed and verified.
+| Option | Current limits and decision |
+| --- | --- |
+| [Vercel Hobby](https://vercel.com/docs/plans/hobby) | Free for personal, noncommercial use. No billing cycle or paid overages under Hobby. If the quota is exhausted, availability can be limited until reset. The [privacy policy](https://vercel.com/legal/privacy-policy) describes payment information for paid services. Use a personal Hobby workspace without a card or a trial. Personal Git repositories can be linked subject to [plan limits](https://vercel.com/docs/limits). |
+| [Vercel FastAPI](https://vercel.com/docs/frameworks/backend/fastapi) | Python 3.14 is a [supported runtime](https://vercel.com/docs/functions/runtimes/python). The calculator fits a lightweight stateless function. Function quota and cold starts still apply. Local process limits renew when the function process is recycled and do not constitute a cross-instance quota. |
+| [Hugging Face Spaces](https://huggingface.co/docs/hub/en/spaces-overview) | CPU Basic lists 2 vCPU, 16 GB RAM, 50 GB ephemeral disk, no hourly hardware charge, and idle sleep. Current docs require a paid personal or organization plan to create a normal Docker or Gradio compute Space. Static Spaces cannot serve FastAPI. No Space is needed for this release. |
+| [Hugging Face Inference Providers](https://huggingface.co/docs/inference-providers/en/pricing) | The free monthly credit is US$0.10, subject to change. The service supports paid credit purchases. It is not part of this release. |
+| [Cloudflare Workers AI Free](https://developers.cloudflare.com/workers-ai/platform/pricing/) | A possible future inference candidate with 10,000 neurons/day and hard failure at the free cap. Some models require payment. No account entitlement, model, content terms, or inference result has been verified for this project, so no key or provider is enabled. |
+| [Groq Free](https://console.groq.com/docs/rate-limits) | Model-specific quotas, with the limits page reflecting the actual account entitlement. There is a paid upgrade path and no compatible model has been approved or tested for this release. |
+| [Qdrant Cloud Free](https://qdrant.tech/documentation/cloud/getting-started/) | No credit card required, 1 GB RAM and 4 GB disk. [Inactivity policy](https://qdrant.tech/documentation/cloud/pricing-payments/) allows suspension after one week and deletion three weeks later. A future public corpus would need a reproducible re-seeding process. |
+| [Hugging Face dataset repositories](https://huggingface.co/docs/hub/storage-limits) | Public storage is best-effort and intended for shareable assets. A small versioned approved dataset could support a future rebuild, but it is not a persistent disk. Skip buckets or add-ons with paid overage paths. |
 
-```sh
-python3 scripts/smoke.py https://frontend.example https://api.example --expect-count 1208
-```
+Railway and the earlier hosted Ollama topology are outside the ₹0 release. Prior deployment source is retained for reference. Do not connect those services, use an AI Gateway, enter payment details, or enable paid upgrades.
 
-For an approved replacement corpus, give its verified count and a focused question it supports. The script intentionally fails when chat is disabled or a usable source is missing. A calculator-only preview is not a verified RAG release.
+## Deploy the calculator and frontend
 
-## Cost and alternatives
+1. Sign in using `npx --yes vercel login`. Verify that the selected personal workspace is **Hobby**, the use is noncommercial, and the setup requires no payment method or trial. Stop if eligible free hosting cannot be confirmed.
+2. Create two free Hobby project shells, one for the API and one for the frontend. Read their assigned production subdomains from Vercel. Before deploying, set the API project's production `FRONTEND_ORIGINS` to the exact frontend HTTPS origin (no path or trailing slash). Avoid guessing aliases or allowing all Vercel preview domains.
+3. Stage the allowlisted calculator artifact from the repository root and link it to the API project in the verified Hobby workspace. The Vercel Python deployment discovers `app.py` and installs the lean `requirements.txt`. Deploy the staged directory, not the full `backend/` tree.
 
-- [Vercel Hobby](https://vercel.com/docs/plans/hobby) is free for eligible personal, noncommercial use. A paid workspace or a different deployment policy requires separate approval.
-- [Railway Free](https://docs.railway.com/pricing/free-plan) caps RAM and volume at 0.5 GB per service. That does not fit the existing Llama 3 model. [Railway Hobby and usage rates](https://docs.railway.com/pricing/plans) start at a $5 monthly minimum with usage credits. As an illustrative budget, 6 GB aggregate RAM used continuously, 0.5 average vCPU, and 8 GB volume usage total about **US$71.20/month** before egress and taxes. Actual resident memory, CPU, and model duty cycle must be measured. Use a soft and hard spending limit and budget for CPU latency. No paid resources were provisioned.
-- [Render Free](https://render.com/docs/free) lacks a persistent disk and is unsuitable for this architecture. A fixed-price VM or paid disk-backed host is an alternative if Railway proves too expensive.
-- Hosted inference APIs can reduce idle model costs, but generally offer a different model, quantization, or service contract. Keep the existing local Llama 3 identity. Any replacement needs explicit approval, pricing review, permission to send excerpts to that provider, and extractive regression testing.
+   ```sh
+   scratch="$(mktemp -d)"
+   python3 scripts/package_vercel_api.py "$scratch/api"
+   cd "$scratch/api"
+   npx --yes vercel link
+   npx --yes vercel deploy --dry
+   npx --yes vercel deploy --prod
+   ```
+
+4. In the frontend project's production environment configure `NEXT_PUBLIC_DEPLOYMENT_TARGET=hosted` and `NEXT_PUBLIC_API_BASE_URL` to the API's actual HTTPS subdomain. Link the frontend project from `frontend/`, then use `npx --yes vercel deploy --prod`. A Git import can use `frontend/` as its root. Hosted builds reject a missing or local API origin.
+5. Run the public checks from outside the app. In a real mobile and desktop browser, confirm the disabled chat state and calculate the worked case. Repeat after a fresh deployment or a cold function instance. In the calculator release the result is computed entirely from the request, so restart recovery needs no disk, data seed, paid storage, or keepalive.
+
+   ```sh
+   python3 scripts/smoke.py https://frontend.vercel.app https://api.vercel.app --calculator-only
+   ```
+
+An accountless Vercel deployment was attempted for the API, but the CLI required login for that attempt. A temporary project, even if available, expires and does not replace a durable Hobby release. [Vercel temporary deployment rules](https://vercel.com/docs/deployments/deploy-without-logging-in)
+
+## Public corpus and inference gate
+
+The existing 1,208-record IS 456 Chroma collection remains local. A serialized index contains recoverable document text and must not be published as a substitute for the PDF. There is no data seed in the public calculator.
+
+[Engineering Statics: Open and Interactive](https://engineeringstatics.org/preface.html) is a candidate for a separate general mechanics demonstration. Its CC BY-NC-SA 4.0 license requires attribution, noncommercial use and share-alike handling where applicable. Verify individual assets for exceptions. Its coverage includes equilibrium and internal forces, so label it as a distinct collection with no claim of IS 456 coverage.
+
+Before enabling a public RAG demo, document approved sources and their licenses, verify a selected free model in an eligible hard-capped account, and use an isolated corpus. Persist an approved versioned source manifest and checksums. Restore on a fresh host from a revision-pinned dataset or rebuild an ephemeral index from those sources, and verify source labels, record count, model compatibility, retrieval quality, and citations across two cold starts. Do not provision hosted storage or turn on inference for the independent calculator release.

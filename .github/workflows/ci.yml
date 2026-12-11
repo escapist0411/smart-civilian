@@ -52,3 +52,37 @@ jobs:
           trap 'docker rm -f smart-civilian-api-ci >/dev/null' EXIT
           curl --fail --silent --retry 30 --retry-all-errors --retry-delay 1 http://127.0.0.1:8088/health \
             | python -c 'import json, sys; assert json.load(sys.stdin)["rag_enabled"] is False'
+      - name: Verify the isolated free-tier API package
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/calculator-only"
+          python scripts/package_vercel_api.py "$stage"
+          python -m venv "$RUNNER_TEMP/calculator-venv"
+          py="$RUNNER_TEMP/calculator-venv/bin/python"
+          "$py" -m pip install --only-binary=:all: -r "$stage/requirements.txt"
+          export FRONTEND_ORIGINS=https://workspace.example RAG_ENABLED=true LLM_PROVIDER=ollama
+          cd "$stage"
+          "$py" - <<'PY'
+          import asyncio
+          import importlib.util
+          import httpx
+          from app import app
+
+          assert importlib.util.find_spec("chromadb") is None
+
+          async def smoke():
+              async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+                  health = (await client.get("/health")).json()
+                  assert health["status"] == "ok" and not health["rag_enabled"]
+                  chat = await client.post("/api/chat", json={"message": "status check"})
+                  assert chat.status_code == 503 and chat.json()["detail"]["code"] == "rag_disabled"
+                  x = dict(span_m=3, width_mm=1200, depth_mm=150, cover_mm=20,
+                           main_diameter_mm=10, distribution_diameter_mm=8, concrete_grade="M20",
+                           steel_grade="Fe415", live_load_kn_m2=3, finish_load_kn_m2=1)
+                  slab = await client.post("/api/calculator/slab", json=x, headers={"origin": "https://workspace.example"})
+                  assert slab.status_code == 200 and slab.json()["results"]["moment"] == 13.078125
+                  assert slab.headers["access-control-allow-origin"] == "https://workspace.example"
+
+          asyncio.run(smoke())
+          PY

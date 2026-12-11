@@ -42,7 +42,9 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("frontend")
     parser.add_argument("api")
-    parser.add_argument("--expect-count", type=int, required=True)
+    profile = parser.add_mutually_exclusive_group(required=True)
+    profile.add_argument("--expect-count", type=int)
+    profile.add_argument("--calculator-only", action="store_true")
     parser.add_argument("--question", default="What minimum reinforcement is required for mild-steel and high-strength deformed bars in slabs?")
     parser.add_argument("--allow-local", action="store_true")
     args = parser.parse_args()
@@ -56,10 +58,14 @@ def main():
         require(json.load(response)["status"] == "ok", "API liveness failed")
     with open_url(api + "/health") as response:
         health = json.load(response)
-        index = health["checks"].get("index", {})
-        require(health["rag_enabled"] and index.get("count") == args.expect_count and index.get("dimension") == 384,
-                "Unexpected collection count, dimension, or chat status")
-        require(health["checks"].get("ollama", {}).get("model") == "llama3:latest", "Unexpected model")
+        if args.calculator_only:
+            require(health["status"] == "ok" and health["rag_enabled"] is False and not health["checks"],
+                    "Unexpected research state for the calculator-only release")
+        else:
+            index = health["checks"].get("index", {})
+            require(health["rag_enabled"] and index.get("count") == args.expect_count and index.get("dimension") == 384,
+                    "Unexpected collection count, dimension, or chat status")
+            require(health["checks"].get("ollama", {}).get("model") == "llama3:latest", "Unexpected model")
 
     cors = {"Origin": frontend, "Access-Control-Request-Method": "POST",
             "Access-Control-Request-Headers": "content-type"}
@@ -74,6 +80,18 @@ def main():
         result = json.load(response)
         require(math.isclose(result["results"]["moment"], 13.078125), "Calculator benchmark mismatch")
         require(any(c["status"] == "NOT_VERIFIED" for c in result["checks"]), "Engineering limits missing")
+    if args.calculator_only:
+        for path in ("/api/chat", "/api/chat/sync"):
+            try:
+                with open_url(api + path, payload={"message": "availability check"}):
+                    require(False, "Public chat returned an unexpected success")
+            except HTTPError as error:
+                body = json.load(error)
+                require(error.code == 503 and body["detail"]["code"] == "rag_disabled",
+                        "Public chat did not report unavailability")
+        print("PASS: frontend, API health, CORS, calculator, validation, and disabled chat.")
+        return
+
     with open_url(api + "/api/chat/sync", payload={"message": args.question}) as response:
         answer = json.load(response)
         require(answer["answer_mode"] == "extractive" and answer["sources"] and "[S" in answer["answer"],

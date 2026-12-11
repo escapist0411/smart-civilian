@@ -32,7 +32,7 @@ def origins_for(config: Settings) -> list[str]:
             or url.path or url.query or url.fragment or "*" in origin
         ):
             raise ValueError("Production CORS values must be exact HTTPS origins without paths")
-    if config.RAG_ENABLED:
+    if config.chat_enabled:
         upstream = urlsplit(config.OLLAMA_BASE_URL)
         if (
             not config.PUBLIC_CORPUS_APPROVED or config.LLM_PROVIDER != "ollama"
@@ -75,7 +75,7 @@ class RequestGuard:
                                headers=headers)(scope, receive, send)
 
         chat = path in CHAT_PATHS
-        if chat and not self.config.RAG_ENABLED:
+        if chat and not self.config.chat_enabled:
             return await reject(503, "rag_disabled", "Chat is unavailable in this deployment. The slab calculator is available.")
 
         limited = self.config.APP_ENV == "production"

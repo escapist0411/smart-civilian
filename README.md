@@ -6,8 +6,8 @@ An educational civil engineering workspace with extractive document research and
 | --- | --- |
 | `frontend/` | Next.js App Router, React, TypeScript, Tailwind CSS, and Playwright |
 | `backend/` | FastAPI, calculator, Chroma retrieval, SentenceTransformers, Ollama integration, and tests |
-| `deploy/ollama/` | Private inference service for the existing Llama 3 model |
-| `docs/` | [Architecture](docs/architecture.md), [local setup and tests](docs/local-development.md), [deployment and costs](docs/deployment.md), [variables](docs/environment.md), and [API](docs/api.md) |
+| `deploy/vercel/` | Stateless calculator-only release files for Vercel Hobby |
+| `docs/` | [Architecture](docs/architecture.md), [local setup and tests](docs/local-development.md), [₹0 deployment](docs/deployment.md), [variables](docs/environment.md), and [API](docs/api.md) |
 | `.github/workflows/` | CI on pushes and pull requests |
 | `scripts/` | Integration smoke check for a running release |
 

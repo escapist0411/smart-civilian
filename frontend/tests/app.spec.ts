@@ -7,15 +7,7 @@ const headers = {
 };
 const mockAnswer =
   'data: {"token":"[S1] Test reference, PDF page 49:\\n> Exact fixture text"}\n\ndata: {"done":true,"success":true,"answer_mode":"extractive","sources":[{"id":"S1","source":"Test reference","page":49,"text":"Exact fixture text","distance":0.4}],"visualization":null}\n\n';
-test("live RAG, source cards, copy, rename, refresh, switch and delete", async ({
-  page,
-  context,
-}) => {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (m) => {
-    if (m.type() === "error") errors.push(m.text());
-  });
+test.beforeEach(async ({ page }) => {
   if (process.env.REFERENCE_FIXTURE === "1") {
     await page.route("**/health", (route) =>
       route.fulfill({
@@ -30,6 +22,18 @@ test("live RAG, source cards, copy, rename, refresh, switch and delete", async (
         headers: { "access-control-allow-origin": "*" },
       }),
     );
+  }
+});
+test("live RAG, source cards, copy, rename, refresh, switch and delete", async ({
+  page,
+  context,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text());
+  });
+  if (process.env.REFERENCE_FIXTURE === "1") {
     await page.route("**/api/chat", (route) =>
       route.fulfill({
         headers,
